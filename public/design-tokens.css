@@ -1,0 +1,19 @@
+/* Class shared design system. Copy this file unchanged into every module so all modules look the same. */
+:root {
+  --forest: #1F3B2C;     /* titles, dark surfaces, table headers */
+  --gold: #C9A227;       /* highlights and key numbers, used sparingly */
+  --cream: #F2F1E7;      /* cards and frames */
+  --green: #2E7D4F;      /* completed / success */
+  --dark-gold: #9A7B12;  /* in progress / warning */
+  --brick: #B5452F;      /* blocked / error */
+  --ink: #17231D;
+  --muted: #55625A;
+  --line: #D9DCCF;
+  --surface: #FFFFFF;
+  --page: #FAFAF5;
+  --radius: 10px;
+  --space: 8px;
+  --font-title: Cambria, 'Cambria Math', Georgia, serif;
+  --font-body: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
+  --font-code: Consolas, 'Liberation Mono', Menlo, monospace;
+}

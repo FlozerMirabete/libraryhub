@@ -1,0 +1,14 @@
+sequenceDiagram
+  actor U as Librarian
+  participant B as Browser
+  participant A as Library API
+  participant D as PostgreSQL
+  U->>B: username + password
+  B->>A: POST /api/v1/auth/login
+  A->>D: SELECT user by username
+  D-->>A: user + bcrypt hash
+  A-->>B: 200 JWT (or 401)
+  B->>A: GET /api/v1/books  Authorization Bearer JWT
+  A->>A: verify signature, expiry, role
+  A->>D: SELECT borrowings
+  A-->>B: 200 list (or 403 wrong role)

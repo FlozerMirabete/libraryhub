@@ -1,0 +1,25 @@
+{
+  "name": "college-management-library-api",
+  "version": "2.0.0",
+  "private": true,
+  "description": "SIA 101 Library module: Express + PostgreSQL REST API with JWT auth, OpenAPI contract and Registrar integration",
+  "main": "server/index.js",
+  "engines": { "node": ">=20.12" },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "migrate": "node server/db/migrate.js",
+    "seed": "node server/db/seed.js",
+    "lint": "node scripts/syntax-check.js",
+    "check": "node scripts/check-contract.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1",
+    "swagger-ui-express": "^5.0.1",
+    "yaml": "^2.6.1"
+  }
+}

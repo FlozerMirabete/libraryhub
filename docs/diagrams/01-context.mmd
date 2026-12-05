@@ -1,0 +1,7 @@
+flowchart LR
+  Librarian([Librarian]) --> Lib
+  Admin([Administrator]) --> Lib
+  Lib[["Library module"]]
+  Reg[Registrar module] <-->|verify student / clearance| Lib
+  Others[Other modules: Clinic, Finance, Student Portal] -->|GET clearance, penalties| Lib
+  Landing[Landing page] -->|link| Lib

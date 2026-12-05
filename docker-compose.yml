@@ -1,0 +1,81 @@
+# Three containers: PostgreSQL database, Express backend, Nginx frontend.
+#   cp .env.example .env   (fill DB_PASSWORD, JWT_SECRET, SEED_*_PASSWORD)
+#   docker compose up --build
+#   open http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-library}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:-library}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-library} -d ${DB_NAME:-library}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [library]
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3007"
+      # Overrides DATABASE_URL from .env so the container always talks to the db service.
+      DATABASE_URL: postgres://${DB_USER:-library}:${DB_PASSWORD}@db:5432/${DB_NAME:-library}
+      DATABASE_SSL: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3007/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+    networks: [library]
+    restart: unless-stopped
+
+  # One-shot test runner. Uses the separate library_test database so tests never touch application data.
+  #   docker compose --profile test run --rm test
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    env_file: .env
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgres://${DB_USER:-library}:${DB_PASSWORD}@db:5432/library_test
+      DATABASE_SSL: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [library]
+    command: ["npm", "test"]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [library]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+
+networks:
+  library:
+    driver: bridge

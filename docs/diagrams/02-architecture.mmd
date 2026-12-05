@@ -1,0 +1,5 @@
+flowchart LR
+  B[Browser: public/ HTML, CSS, JS] -->|HTTPS + JWT| G[API gateway - if the class has one]
+  G --> A[Express app in Docker container]
+  A --> DB[(PostgreSQL)]
+  A -->|HTTP + service-account JWT| R[Registrar API]

@@ -1,0 +1,63 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: library
+          POSTGRES_PASSWORD: ci-only-throwaway
+          POSTGRES_DB: library_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U library"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://library:ci-only-throwaway@localhost:5432/library_test
+      JWT_SECRET: ci-only-throwaway-jwt-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Syntax check
+        run: npm run lint
+      - name: OpenAPI contract matches the real routes
+        run: npm run check
+      - name: Automated tests (real PostgreSQL)
+        run: npm test
+      - name: Docker image builds
+        run: docker build -t library-module:${{ github.sha }} .
+
+  deploy:
+    name: Deploy
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        run: |
+          test -n "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" || { echo "Add the RENDER_DEPLOY_HOOK_URL repository secret"; exit 1; }
+          curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+      - name: Wait until the live site runs this commit
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL }}
+        run: |
+          test -n "$LIVE_URL" || { echo "Add the LIVE_URL repository variable (https://your-app.onrender.com)"; exit 1; }
+          for i in $(seq 1 40); do
+            v=$(curl -fsS --max-time 20 "$LIVE_URL/api/v1/health" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' || true)
+            echo "attempt $i: live version = ${v:-none}"
+            [ "$v" = "$GITHUB_SHA" ] && { echo "Live site is running $GITHUB_SHA"; exit 0; }
+            sleep 15
+          done
+          echo "Live site did not report commit $GITHUB_SHA in time"; exit 1

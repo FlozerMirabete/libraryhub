@@ -1,0 +1,9 @@
+flowchart TB
+  subgraph Server
+    R[routes/index.js] --> M[middleware: authenticate, requireRole, errors]
+    M --> S[services: auth, library, borrowings, damages, penalties, users, students]
+    S --> P[repositories: SQL]
+    S --> I[integrations/registrar.js]
+  end
+  P --> DB[(PostgreSQL)]
+  I --> REG[Registrar]

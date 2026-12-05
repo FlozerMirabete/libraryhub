@@ -1,0 +1,7 @@
+flowchart LR
+  Dev[Developer] -->|pull request, merge to main| GH[GitHub]
+  GH --> CI[GitHub Actions: test with Postgres service]
+  CI -->|deploy hook| RN[Render: Docker container running the app]
+  RN --> PG[(Render PostgreSQL)]
+  User[Browser] --> RN
+  CI -->|poll /api/v1/health version| RN

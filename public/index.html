@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LibraryHub · IDS Colleges Library</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="stylesheet" href="/styles.css?v=2">
+</head>
+<body>
+<section class="login" id="loginView" hidden>
+  <div class="login-card">
+    <div class="brand"><img class="brand-logo" src="/logo.png" alt="" aria-hidden="true"><div><strong>LibraryHub</strong><small>IDS Colleges · College Services</small></div></div>
+    <h1>Sign in</h1>
+    <p style="color:var(--muted)">Use your library staff account.</p>
+    <div class="form-error" id="loginError" role="alert" hidden></div>
+    <form id="loginForm" novalidate>
+      <label>Username<input name="username" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn" id="loginBtn" type="submit" style="width:100%">Sign in</button>
+    </form>
+    <p style="margin-bottom:0;font-size:.9rem"><a href="/docs" class="link">API documentation (Swagger UI)</a></p>
+  </div>
+</section>
+
+<div class="shell" id="appView" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><img class="brand-logo" src="/logo.png" alt="" aria-hidden="true"><div><strong>LibraryHub</strong><small>College Services</small></div></div>
+    <nav class="nav" id="nav" aria-label="Main"></nav>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button class="btn secondary small menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false">☰ Menu</button>
+      <div class="crumb">Library Services / <strong id="crumb">Overview</strong></div>
+      <div class="spacer"></div>
+      <div class="who"><span class="name" id="who"></span><button class="btn secondary small" id="signOut">Sign out</button></div>
+    </header>
+    <main class="content" id="view" tabindex="-1"></main>
+  </div>
+</div>
+
+<dialog id="formDialog" aria-labelledby="formTitle"><h2 id="formTitle"></h2><div id="formBody"></div></dialog>
+<dialog id="confirmDialog" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle"></h2><p id="confirmText"></p>
+  <div class="dialog-actions"><button class="btn secondary" id="confirmNo" type="button">Cancel</button><button class="btn" id="confirmYes" type="button">Confirm</button></div>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

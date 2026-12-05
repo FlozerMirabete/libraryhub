@@ -1,0 +1,9 @@
+erDiagram
+  library_records ||--o{ borrowings : student_id
+  library_records ||--o{ book_damages : student_id
+  library_records ||--o{ penalties : student_id
+  book_damages ||--|| penalties : damage_id
+  users { int id PK
+    varchar username UK
+    text password_hash
+    varchar role }

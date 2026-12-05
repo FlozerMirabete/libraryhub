@@ -1,0 +1,1372 @@
+openapi: 3.0.3
+info:
+  title: College Management System - Library API
+  version: 2.0.0
+  description: 'Library module of the shared college management system.
+
+
+    **How to try it:** call `POST /api/v1/auth/login`, copy the `token`, press **Authorize** and paste it.
+
+    All errors use `application/problem+json` (`type`, `title`, `status`, `detail`, `instance`, optional `errors[]`).
+
+
+    Roles: `ADMIN` (everything), `LIBRARIAN` (staff work, no deletes, no users), `SERVICE` (read-only, for other modules).
+
+    '
+servers:
+- url: /
+  description: This server (works on the deployed site and on localhost)
+security:
+- bearerAuth: []
+tags:
+- name: Health
+- name: Authentication
+- name: Users
+- name: Library Records
+- name: Books
+- name: Book Issues
+- name: Penalties
+- name: Integration
+paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Sign in and receive a JWT
+      description: Public.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/auth/me:
+    get:
+      tags:
+      - Authentication
+      summary: Who am I (from the token)
+      description: Any signed-in user.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/book-damages:
+    get:
+      tags:
+      - Book Issues
+      summary: List lost/damaged book issues
+      description: 'Allowed roles: ADMIN, LIBRARIAN.'
+      parameters:
+      - name: studentId
+        in: query
+        required: false
+        description: Filter by student
+        schema:
+          type: string
+        example: 2026-00123
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BookDamage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Book Issues
+      summary: Report a lost or damaged book
+      description: 'Allowed roles: ADMIN, LIBRARIAN.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DamageCreate'
+      responses:
+        '201':
+          description: Issue recorded and an UNPAID penalty created
+          headers:
+            X-Registrar-Status:
+              description: verified (Registrar confirmed the student now), cached (confirmed earlier) or unavailable (Registrar offline; saved unverified)
+              schema:
+                type: string
+                enum:
+                - verified
+                - cached
+                - unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookDamage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/book-damages/{id}:
+    get:
+      tags:
+      - Book Issues
+      summary: Get one lost/damaged issue
+      description: 'Allowed roles: ADMIN, LIBRARIAN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookDamage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Book Issues
+      summary: Update a lost/damaged issue
+      description: 'Changes the issue and keeps its penalty in sync. RESOLVED marks the penalty PAID; UNRESOLVED marks it UNPAID. Allowed roles: ADMIN, LIBRARIAN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DamageUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookDamage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Book Issues
+      summary: Delete a lost/damaged issue (ADMIN)
+      description: 'Deleting an issue also deletes its linked penalty. Allowed roles: ADMIN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/books:
+    get:
+      tags:
+      - Books
+      summary: List and search borrowing records
+      description: 'Allowed roles: ADMIN, LIBRARIAN.'
+      parameters:
+      - name: studentId
+        in: query
+        required: false
+        description: Filter by student
+        schema:
+          type: string
+        example: 2026-00123
+      - name: bookStatus
+        in: query
+        required: false
+        description: Filter by status
+        schema:
+          type: string
+        example: BORROWED
+      - name: search
+        in: query
+        required: false
+        description: Search title, book ID or student ID
+        schema:
+          type: string
+        example: program
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Borrowing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Books
+      summary: Record a borrowing
+      description: 'Allowed roles: ADMIN, LIBRARIAN.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BorrowingCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Registrar-Status:
+              description: verified (Registrar confirmed the student now), cached (confirmed earlier) or unavailable (Registrar offline; saved unverified)
+              schema:
+                type: string
+                enum:
+                - verified
+                - cached
+                - unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrowing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/books/{id}:
+    get:
+      tags:
+      - Books
+      summary: Get one borrowing record
+      description: 'Allowed roles: ADMIN, LIBRARIAN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrowing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Books
+      summary: Update a borrowing (return, lost, damaged, due date)
+      description: 'Setting bookStatus to LOST or DAMAGED opens a book issue and an UNPAID penalty automatically. Allowed roles: ADMIN, LIBRARIAN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BorrowingUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrowing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Books
+      summary: Delete a borrowing record (ADMIN)
+      description: 'Allowed roles: ADMIN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/health:
+    get:
+      tags:
+      - Health
+      summary: Health check
+      description: Public.
+      security: []
+      responses:
+        '200':
+          description: API and database are running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/integration/registrar/students/{studentId}:
+    get:
+      tags:
+      - Integration
+      summary: Look up a student in the Registrar module
+      description: 'A real call to the Registrar module. Returns 503 when Registrar is offline. Allowed roles: ADMIN, LIBRARIAN.'
+      parameters:
+      - name: studentId
+        in: path
+        required: true
+        description: Student ID from the Registrar, e.g. 2026-00123
+        schema:
+          type: string
+        example: 2026-00123
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrarLookup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/integration/status:
+    get:
+      tags:
+      - Integration
+      summary: Registrar integration status
+      description: 'Allowed roles: ADMIN, LIBRARIAN.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/library:
+    get:
+      tags:
+      - Library Records
+      summary: List library clearance records
+      description: 'Other modules (role SERVICE) may call this and the endpoint below. Allowed roles: ADMIN, LIBRARIAN, SERVICE.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LibraryRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Library Records
+      summary: Create a library record for a student
+      description: 'Allowed roles: ADMIN, LIBRARIAN.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryCreate'
+      responses:
+        '201':
+          description: Created. The X-Registrar-Status header says whether Registrar confirmed the student.
+          headers:
+            X-Registrar-Status:
+              description: verified (Registrar confirmed the student now), cached (confirmed earlier) or unavailable (Registrar offline; saved unverified)
+              schema:
+                type: string
+                enum:
+                - verified
+                - cached
+                - unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/library/{studentId}:
+    get:
+      tags:
+      - Library Records
+      summary: Get one student's library clearance
+      description: 'Used by Registrar, Student Portal and other modules to check library clearance. status is CLEARED only when there is no hold, no unresolved issue and no unpaid penalty. Allowed roles: ADMIN, LIBRARIAN, SERVICE.'
+      parameters:
+      - name: studentId
+        in: path
+        required: true
+        description: Student ID from the Registrar, e.g. 2026-00123
+        schema:
+          type: string
+        example: 2026-00123
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Library Records
+      summary: Place or release a clearance hold
+      description: 'CLEARED is rejected with 400 while an issue is unresolved or a penalty is unpaid. Allowed roles: ADMIN, LIBRARIAN.'
+      parameters:
+      - name: studentId
+        in: path
+        required: true
+        description: Student ID from the Registrar, e.g. 2026-00123
+        schema:
+          type: string
+        example: 2026-00123
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HoldUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Library Records
+      summary: Delete a library record (ADMIN)
+      description: 'Allowed roles: ADMIN.'
+      parameters:
+      - name: studentId
+        in: path
+        required: true
+        description: Student ID from the Registrar, e.g. 2026-00123
+        schema:
+          type: string
+        example: 2026-00123
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/penalties:
+    get:
+      tags:
+      - Penalties
+      summary: List penalties
+      description: 'Allowed roles: ADMIN, LIBRARIAN, SERVICE.'
+      parameters:
+      - name: studentId
+        in: query
+        required: false
+        description: Filter by student
+        schema:
+          type: string
+        example: 2026-00123
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Penalty'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/penalties/{id}:
+    put:
+      tags:
+      - Penalties
+      summary: Mark a penalty paid or unpaid
+      description: 'PAID resolves the related book issue; UNPAID re-opens it. Finance owns the official payment record. Allowed roles: ADMIN, LIBRARIAN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PenaltyUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Penalty'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Penalties
+      summary: Waive a penalty and resolve its issue (ADMIN)
+      description: 'Deletes the penalty and marks the related book issue RESOLVED. Allowed roles: ADMIN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      responses:
+        '204':
+          description: Waived and resolved
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/users:
+    get:
+      tags:
+      - Users
+      summary: List accounts (ADMIN)
+      description: 'Allowed roles: ADMIN.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Users
+      summary: Create an account (ADMIN)
+      description: 'Allowed roles: ADMIN.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/users/{id}:
+    put:
+      tags:
+      - Users
+      summary: Update an account (ADMIN)
+      description: 'Change full name, role, sign-in status or password. Usernames cannot be changed. Allowed roles: ADMIN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Users
+      summary: Delete an account (ADMIN)
+      description: 'Allowed roles: ADMIN.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric record id
+        schema:
+          type: string
+        example: '1'
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: The request is not valid (missing or wrong fields, or a business rule was broken)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            detail: Some fields need your attention. Please fix them and try again.
+            instance: /api/v1/books
+            errors:
+            - field: studentId
+              message: 'Student ID must look like 2026-00123: the year, a dash, then 4 or 5 digits.'
+    Unauthorized:
+      description: No token, or the token is invalid or expired
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            detail: Please sign in first. No bearer token was sent.
+            instance: /api/v1/books
+    Forbidden:
+      description: Signed in, but this role may not do this
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            detail: Your role (LIBRARIAN) is not allowed to do this.
+            instance: /api/v1/books/1
+    NotFound:
+      description: The record does not exist
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: Book record 999 was not found.
+            instance: /api/v1/books/999
+    Conflict:
+      description: The request conflicts with existing data (duplicate, or still in use)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: A library record already exists for student 2026-00123.
+            instance: /api/v1/library
+    Unavailable:
+      description: Another module (Registrar) or the database is not answering
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            detail: The Registrar module is not answering right now. Please try again in a few minutes.
+            instance: /api/v1/integration/registrar/students/2026-00123
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    Health:
+      type: object
+      required:
+      - status
+      - service
+      - version
+      - database
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+        service:
+          type: string
+          example: library
+        version:
+          type: string
+          description: Git commit of the running deployment
+          example: a1b2c3d
+        database:
+          type: string
+          enum:
+          - up
+          - down
+    LoginRequest:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        username:
+          type: string
+          example: librarian
+        password:
+          type: string
+          format: password
+    LoginResponse:
+      type: object
+      required:
+      - token
+      - tokenType
+      - expiresIn
+      - user
+      properties:
+        token:
+          type: string
+          description: JWT (HS256). Send as Authorization Bearer
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: string
+          example: 8h
+        user:
+          $ref: '#/components/schemas/Me'
+    Me:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - LIBRARIAN
+          - SERVICE
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - LIBRARIAN
+          - SERVICE
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    UserCreate:
+      type: object
+      required:
+      - username
+      - password
+      - role
+      properties:
+        username:
+          type: string
+          example: new.librarian
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          format: password
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - LIBRARIAN
+          - SERVICE
+        fullName:
+          type: string
+    UserUpdate:
+      type: object
+      properties:
+        fullName:
+          type: string
+          maxLength: 100
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - LIBRARIAN
+          - SERVICE
+        isActive:
+          type: boolean
+          description: false turns off sign-in without deleting the account
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          format: password
+    LibraryRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: string
+          example: 2026-00123
+        status:
+          type: string
+          enum:
+          - CLEARED
+          - NOT_CLEARED
+        studentVerified:
+          type: boolean
+          description: true once the Registrar confirmed the student
+        manualHold:
+          type: boolean
+        holdNote:
+          type: string
+          nullable: true
+        openIssues:
+          type: integer
+          description: Unresolved lost/damaged issues
+        unpaidTotal:
+          type: number
+          description: Total of unpaid penalties in PHP
+          example: 500
+        updatedAt:
+          type: string
+          format: date-time
+    LibraryCreate:
+      type: object
+      required:
+      - studentId
+      properties:
+        studentId:
+          type: string
+          example: 2026-00123
+    HoldUpdate:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - CLEARED
+          - NOT_CLEARED
+        holdNote:
+          type: string
+          maxLength: 200
+    Borrowing:
+      type: object
+      properties:
+        id:
+          type: integer
+        bookId:
+          type: string
+          example: BK-0001
+        title:
+          type: string
+        studentId:
+          type: string
+          example: 2026-00123
+        borrowDate:
+          type: string
+          format: date
+          example: '2026-10-01'
+        dueDate:
+          type: string
+          format: date
+          example: '2026-10-15'
+        returnDate:
+          type: string
+          format: date
+          nullable: true
+        bookStatus:
+          type: string
+          enum:
+          - AVAILABLE
+          - BORROWED
+          - RETURNED
+          - LOST
+          - DAMAGED
+    BorrowingCreate:
+      type: object
+      required:
+      - bookId
+      - title
+      - studentId
+      properties:
+        bookId:
+          type: string
+          pattern: '^BK-\d{4}$'
+          description: School book label, BK- then exactly 4 digits.
+          example: BK-0009
+        title:
+          type: string
+        studentId:
+          type: string
+          example: 2026-00123
+        borrowDate:
+          type: string
+          format: date
+          description: Defaults to today
+        dueDate:
+          type: string
+          format: date
+          description: Defaults to borrowDate + 14 days
+        returnDate:
+          type: string
+          format: date
+          nullable: true
+        bookStatus:
+          type: string
+          enum:
+          - AVAILABLE
+          - BORROWED
+          - RETURNED
+          - LOST
+          - DAMAGED
+          default: BORROWED
+        penaltyAmount:
+          type: number
+          minimum: 0.01
+          maximum: 100000
+          description: Required when bookStatus is LOST or DAMAGED; follow the school replacement-cost policy.
+    BorrowingUpdate:
+      type: object
+      properties:
+        bookId:
+          type: string
+          pattern: '^BK-\d{4}$'
+          description: School book label, BK- then exactly 4 digits.
+          example: BK-0009
+        title:
+          type: string
+        borrowDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        returnDate:
+          type: string
+          format: date
+          nullable: true
+        bookStatus:
+          type: string
+          enum:
+          - AVAILABLE
+          - BORROWED
+          - RETURNED
+          - LOST
+          - DAMAGED
+        penaltyAmount:
+          type: number
+          minimum: 0.01
+          maximum: 100000
+          description: Required when bookStatus is LOST or DAMAGED; follow the school replacement-cost policy.
+    BookDamage:
+      type: object
+      properties:
+        id:
+          type: integer
+        bookId:
+          type: string
+        studentId:
+          type: string
+        damageType:
+          type: string
+          enum:
+          - LOST
+          - DAMAGED
+        description:
+          type: string
+        penaltyAmount:
+          type: number
+          example: 500
+        status:
+          type: string
+          enum:
+          - UNRESOLVED
+          - RESOLVED
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+    DamageCreate:
+      type: object
+      required:
+      - bookId
+      - studentId
+      - damageType
+      - penaltyAmount
+      properties:
+        bookId:
+          type: string
+          pattern: '^BK-\d{4}$'
+          description: School book label, BK- then exactly 4 digits.
+          example: BK-0003
+        studentId:
+          type: string
+          example: 2026-00123
+        damageType:
+          type: string
+          enum:
+          - LOST
+          - DAMAGED
+        description:
+          type: string
+          maxLength: 500
+        penaltyAmount:
+          type: number
+          minimum: 0.01
+          maximum: 100000
+          description: Amount set by the school replacement-cost policy.
+    DamageUpdate:
+      type: object
+      properties:
+        damageType:
+          type: string
+          enum:
+          - LOST
+          - DAMAGED
+        description:
+          type: string
+          maxLength: 500
+        penaltyAmount:
+          type: number
+          minimum: 0.01
+          maximum: 100000
+        status:
+          type: string
+          enum:
+          - UNRESOLVED
+          - RESOLVED
+    Penalty:
+      type: object
+      properties:
+        id:
+          type: integer
+        damageId:
+          type: integer
+        bookId:
+          type: string
+        studentId:
+          type: string
+        penaltyType:
+          type: string
+          enum:
+          - LOST
+          - DAMAGED
+        amount:
+          type: number
+          example: 500
+        paymentStatus:
+          type: string
+          enum:
+          - UNPAID
+          - PAID
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    PenaltyUpdate:
+      type: object
+      required:
+      - paymentStatus
+      properties:
+        paymentStatus:
+          type: string
+          enum:
+          - UNPAID
+          - PAID
+    IntegrationStatus:
+      type: object
+      properties:
+        registrar:
+          type: object
+          properties:
+            mode:
+              type: string
+              enum:
+              - offline
+              - live
+            baseUrlConfigured:
+              type: boolean
+            reachable:
+              type: boolean
+            latencyMs:
+              type: integer
+            offlinePolicy:
+              type: string
+              enum:
+              - allow_unverified
+              - reject
+            lookupStyle:
+              type: string
+            detail:
+              type: string
+    RegistrarLookup:
+      type: object
+      properties:
+        source:
+          type: string
+          example: registrar
+        mode:
+          type: string
+          enum:
+          - offline
+          - live
+        student:
+          type: object
+          properties:
+            studentNumber:
+              type: string
+            name:
+              type: string
+            course:
+              type: string
+            yearLevel:
+              type: string
+            status:
+              type: string

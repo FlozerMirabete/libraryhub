@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant B as Browser
+  participant L as Library API
+  participant D as PostgreSQL
+  participant R as Registrar API
+  B->>L: POST /api/v1/library {studentId}
+  L->>R: POST /api/v1/auth/login (service account)
+  R-->>L: token
+  L->>R: GET /api/v1/students
+  alt Registrar answers
+    R-->>L: students
+    L->>D: INSERT library_record verified=true
+    L-->>B: 201 + X-Registrar-Status verified
+  else timeout or error (after 1 retry)
+    L->>D: INSERT library_record verified=false
+    L-->>B: 201 + X-Registrar-Status unavailable
+  end

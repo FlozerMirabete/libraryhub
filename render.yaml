@@ -1,0 +1,25 @@
+# Render Blueprint: New > Blueprint > pick this repo. Free plans sleep when idle (say so at the showcase).
+services:
+  - type: web
+    name: library-module
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health
+    autoDeploy: false          # the GitHub Actions pipeline triggers deploys after tests pass
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: DATABASE_URL, fromDatabase: { name: library-db, property: connectionString } }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: SEED_ADMIN_USERNAME, value: admin }
+      - { key: SEED_ADMIN_PASSWORD, sync: false }
+      - { key: SEED_LIBRARIAN_USERNAME, value: librarian }
+      - { key: SEED_LIBRARIAN_PASSWORD, sync: false }
+      - { key: SEED_SERVICE_USERNAME, value: module-service }
+      - { key: SEED_SERVICE_PASSWORD, sync: false }
+      - { key: REGISTRAR_MODE, value: offline }
+      - { key: REGISTRAR_BASE_URL, sync: false }
+      - { key: REGISTRAR_USERNAME, sync: false }
+      - { key: REGISTRAR_PASSWORD, sync: false }
+databases:
+  - name: library-db
+    plan: free
